@@ -9,6 +9,8 @@ function App() {
   const [contacts, setContacts] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     async function fetchContacts() {
@@ -23,6 +25,8 @@ function App() {
         setContacts(data);
       } catch (error) {
         setError(error.message);
+      } finally {
+        setLoading(false);
       }
     }
 
@@ -37,7 +41,21 @@ function App() {
     setEmail(contact.email || '');
   }
 
+  function handleCancelEdit() {
+    setEditingId(null);
+    setName('');
+    setPhone('');
+    setEmail('');
+    setError('');
+  }
+
   async function handleDelete(id) {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this contact?'
+    );
+
+    if (!confirmed) return;
+
     setError('');
 
     try {
@@ -52,6 +70,9 @@ function App() {
       setContacts((prevContacts) =>
         prevContacts.filter((contact) => contact._id !== id)
       );
+      if (editingId === id) {
+        handleCancelEdit();
+      }
 
     } catch (error) {
       setError(error.message);
@@ -60,6 +81,7 @@ function App() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     setError('');
 
     if (!name.trim() || !phone.trim()) {
@@ -83,6 +105,7 @@ function App() {
       : '/api/contacts';
 
     const method = editingId ? 'PUT' : 'POST';
+    setSaving(true);
 
     try {
       const response = await fetch(url, {
@@ -116,11 +139,13 @@ function App() {
 
     } catch (error) {
       setError(error.message);
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
-    <div>
+    <div className="app-container">
       <h1>Contact Manager</h1>
 
       {error && (
@@ -129,7 +154,7 @@ function App() {
         </p>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form className="contact-form" onSubmit={handleSubmit}>
         <input
           type="text"
           placeholder="Name"
@@ -156,22 +181,41 @@ function App() {
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <button type="submit">
-          {editingId ? 'Update Contact' : 'Add Contact'}
+        <button type="submit" disabled={saving || loading}>
+          {saving ? 'Saving...' : editingId ? 'Update Contact' : 'Add Contact'}
         </button>
+
+        {editingId && (
+          <button
+            type="button"
+            className="cancel-button"
+            onClick={handleCancelEdit}
+            disabled={saving}
+          >
+            Cancel Editing
+          </button>
+        )}
       </form>
 
-      <section>
-        <h2>Contacts</h2>
+      <section className="contacts-section">
+        <h2>Contacts ({contacts.length})</h2>
 
-        <ul>
+        {loading && <p>Loading contacts...</p>}
+        {!loading && !error && contacts.length === 0 && (
+          <p className="empty-message">
+            No contacts yet. Add your first contact!
+          </p>
+        )}
+
+        <ul className="contacts-list">
           {contacts.map((contact) => (
-            <li key={contact._id}>
+            <li className="contact-card" key={contact._id}>
               <h3>{contact.name}</h3>
               <p>Phone: {contact.phone}</p>
               <p>Email: {contact.email || 'Not provided'}</p>
 
               <button
+                className="edit-button"
                 type="button"
                 onClick={() => handleEdit(contact)}
               >
@@ -179,6 +223,7 @@ function App() {
               </button>
 
               <button
+                className="delete-button"
                 type="button"
                 onClick={() => handleDelete(contact._id)}
               >
